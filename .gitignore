@@ -1,0 +1,20 @@
+# .NET build artifacts
+**/bin/
+**/obj/
+*.user
+*.suo
+*.cache
+.vs/
+
+# Frontend / Node
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/
+npm-debug.log*
+
+# Runtime custom watchlist data
+backend/src/Services/MarketData.Api/custom-stocks.json
+
+# OS / Editor
+.DS_Store
+Thumbs.db

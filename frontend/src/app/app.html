@@ -1,0 +1,503 @@
+<div class="shell">
+  <!-- Top Header Bar -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo-mark">N100</div>
+      <div>
+        <h1>Nifty 100+ Pulse <span class="badge-nse">NSE INDIA</span></h1>
+        <p class="subtitle">
+          Multi-Session (5–30D) + Today's Buy/Sell Order % &amp; Trade Volume Recommender
+        </p>
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <div [class]="'hub-pill ' + alertHub.connectionState().toLowerCase()">
+        <span class="pulse-dot"></span>
+        Alerts: {{ alertHub.connectionState() }}
+      </div>
+
+      <button
+        type="button"
+        class="btn btn-ghost"
+        [class.active]="autoRefreshEnabled()"
+        (click)="toggleAutoRefresh()"
+      >
+        {{ autoRefreshEnabled() ? 'Auto-Refresh: ON (60s)' : 'Auto-Refresh: OFF' }}
+      </button>
+
+      <button type="button" class="btn btn-ghost" (click)="alertHub.toggleSound()">
+        {{ alertHub.soundEnabled() ? 'Sound: ON' : 'Sound: Muted' }}
+      </button>
+
+      <button type="button" class="btn btn-ghost" (click)="sendTestPopup()">
+        Test Popup
+      </button>
+
+      <button
+        type="button"
+        class="btn btn-ghost"
+        (click)="showHistoryDrawer.set(!showHistoryDrawer())"
+      >
+        Alert Feed ({{ alertHub.alertHistory().length }})
+      </button>
+
+      <button
+        type="button"
+        class="btn btn-primary"
+        [disabled]="scanning()"
+        (click)="runLiveScan()"
+      >
+        {{ scanning() ? 'Scanning Universe...' : 'Scan Live Market' }}
+      </button>
+    </div>
+  </header>
+
+  <!-- Watch Categories Bar for Popup Notifications -->
+  <section class="watch-strip">
+    <span class="watch-label">Popup Alert Watch Categories:</span>
+    <div class="watch-pills">
+      @for (cat of watchableCategories; track cat) {
+        <button
+          type="button"
+          [class]="'watch-chip ' + categoryCssClass(cat) + (alertHub.isCategoryWatched(cat) ? ' active' : '')"
+          (click)="alertHub.toggleWatchedCategory(cat)"
+        >
+          {{ alertHub.isCategoryWatched(cat) ? '✓ ' : '' }}{{ categoryLabels[cat] }}
+        </button>
+      }
+    </div>
+    @if (summary(); as s) {
+      <span class="scan-time mono">
+        Last Scan: {{ s.scannedAtUtc | date: 'mediumTime' }} ({{ s.totalEvaluated }} shares)
+      </span>
+    }
+  </section>
+
+  <!-- Add Custom NSE Stock Bar (Outside Nifty 100) -->
+  <section class="custom-bar">
+    <div class="custom-bar-title">
+      <strong>Add Additional NSE Stock (Outside Nifty 100)</strong>
+      <span>Enter any NSE ticker (e.g. DIXON, IRCTC, KPITTECH, MAZDOCK, SUZLON)</span>
+    </div>
+    <form class="custom-form" (ngSubmit)="addCustomStock()">
+      <input
+        type="text"
+        class="search-input sym-input"
+        placeholder="NSE Symbol (e.g. IRCTC)"
+        [ngModel]="newSymbol()"
+        (ngModelChange)="newSymbol.set($event)"
+        name="newSymbol"
+      />
+      <input
+        type="text"
+        class="search-input sector-input"
+        placeholder="Sector (optional)"
+        [ngModel]="newSector()"
+        (ngModelChange)="newSector.set($event)"
+        name="newSector"
+      />
+      <button
+        type="submit"
+        class="btn btn-primary"
+        [disabled]="addingStock() || !newSymbol().trim()"
+      >
+        {{ addingStock() ? 'Validating...' : '+ Add & Analyze' }}
+      </button>
+    </form>
+  </section>
+
+  @if (customStockFeedback(); as okMsg) {
+    <div class="info-banner">
+      <span>{{ okMsg }}</span>
+      <button type="button" class="btn btn-ghost" (click)="customStockFeedback.set(null)">
+        Dismiss
+      </button>
+    </div>
+  }
+
+  @if (errorMessage(); as err) {
+    <div class="error-banner">
+      <span>{{ err }}</span>
+      <button type="button" class="btn btn-ghost" (click)="loadRecommendations()">
+        Retry
+      </button>
+    </div>
+  }
+
+  <!-- KPI Summary Strip -->
+  <section class="kpi-grid">
+    <button
+      type="button"
+      class="kpi-card"
+      [class.selected]="selectedCategory() === null"
+      (click)="toggleCategoryFilter(null)"
+    >
+      <span class="kpi-label">Universe Scanned</span>
+      <span class="kpi-val mono">{{ summary()?.totalEvaluated ?? 0 }}</span>
+    </button>
+    <button
+      type="button"
+      class="kpi-card strong-buy"
+      [class.selected]="selectedCategory() === 'StrongBuy'"
+      (click)="toggleCategoryFilter('StrongBuy')"
+    >
+      <span class="kpi-label">Strong Buy</span>
+      <span class="kpi-val mono">{{ summary()?.strongBuyCount ?? 0 }}</span>
+    </button>
+    <button
+      type="button"
+      class="kpi-card buy"
+      [class.selected]="selectedCategory() === 'Buy'"
+      (click)="toggleCategoryFilter('Buy')"
+    >
+      <span class="kpi-label">Buy</span>
+      <span class="kpi-val mono">{{ summary()?.buyCount ?? 0 }}</span>
+    </button>
+    <button
+      type="button"
+      class="kpi-card neutral"
+      [class.selected]="selectedCategory() === 'Neutral'"
+      (click)="toggleCategoryFilter('Neutral')"
+    >
+      <span class="kpi-label">Neutral</span>
+      <span class="kpi-val mono">{{ summary()?.neutralCount ?? 0 }}</span>
+    </button>
+    <button
+      type="button"
+      class="kpi-card sell"
+      [class.selected]="selectedCategory() === 'Sell'"
+      (click)="toggleCategoryFilter('Sell')"
+    >
+      <span class="kpi-label">Sell</span>
+      <span class="kpi-val mono">{{ summary()?.sellCount ?? 0 }}</span>
+    </button>
+    <button
+      type="button"
+      class="kpi-card strong-sell"
+      [class.selected]="selectedCategory() === 'StrongSell'"
+      (click)="toggleCategoryFilter('StrongSell')"
+    >
+      <span class="kpi-label">Strong Sell</span>
+      <span class="kpi-val mono">{{ summary()?.strongSellCount ?? 0 }}</span>
+    </button>
+  </section>
+
+  <!-- Main Workspace Split -->
+  <main class="workspace">
+    <!-- Left: Nifty 100+ Screener Table -->
+    <section class="panel table-panel">
+      <div class="filter-bar">
+        <input
+          type="search"
+          class="search-input"
+          placeholder="Search NSE symbol or company (Nifty 100 + Custom)..."
+          [ngModel]="searchQuery()"
+          (ngModelChange)="searchQuery.set($event)"
+        />
+        <select
+          class="sector-select"
+          [ngModel]="selectedSector()"
+          (ngModelChange)="selectedSector.set($event)"
+        >
+          <option value="">All Sectors</option>
+          @for (sec of availableSectors(); track sec) {
+            <option [value]="sec">{{ sec }}</option>
+          }
+        </select>
+        <button
+          type="button"
+          class="btn btn-ghost"
+          [class.active]="customOnly()"
+          (click)="customOnly.set(!customOnly())"
+        >
+          Custom ({{ customCount() }})
+        </button>
+      </div>
+
+      @if (loading()) {
+        <div class="empty-state">Loading live NSE market sessions &amp; today order flow...</div>
+      } @else if (filteredStocks().length === 0) {
+        <div class="empty-state">
+          No shares match your current filter. Click "Scan Live Market" or add a custom NSE symbol.
+        </div>
+      } @else {
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Symbol</th>
+                <th class="right">LTP (₹)</th>
+                <th class="right">Day %</th>
+                <th>Today Buy / Sell %</th>
+                <th class="right">Today Vol</th>
+                <th>Today Call</th>
+                <th class="right">Score</th>
+                <th>5D</th>
+                <th>15D</th>
+                <th>30D</th>
+                <th>Overall</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (stock of filteredStocks(); track stock.symbol) {
+                <tr
+                  [class.active-row]="selectedDetail()?.recommendation?.symbol === stock.symbol"
+                  (click)="selectStock(stock.symbol)"
+                >
+                  <td>
+                    <div class="sym-cell">
+                      <div class="sym-line">
+                        <span class="sym-code">{{ stock.symbol }}</span>
+                        @if (stock.isCustom) {
+                          <span class="custom-badge">CUSTOM</span>
+                          <button
+                            type="button"
+                            class="remove-btn"
+                            title="Remove custom stock"
+                            (click)="removeCustomStock(stock.symbol, $event)"
+                          >
+                            ×
+                          </button>
+                        }
+                      </div>
+                      <span class="sym-sub">{{ stock.sector }}</span>
+                    </div>
+                  </td>
+                  <td class="right mono">₹{{ stock.lastPrice.toFixed(2) }}</td>
+                  <td
+                    class="right mono"
+                    [class.pos]="stock.dayChangePct >= 0"
+                    [class.neg]="stock.dayChangePct < 0"
+                  >
+                    {{ stock.dayChangePct >= 0 ? '+' : '' }}{{ stock.dayChangePct.toFixed(2) }}%
+                  </td>
+                  <td>
+                    <div class="flow-cell" [title]="'Source: ' + stock.orderFlowSource">
+                      <div class="flow-nums mono">
+                        <span class="pos">{{ stock.buyOrderPct.toFixed(0) }}%</span>
+                        <span class="neg">{{ stock.sellOrderPct.toFixed(0) }}%</span>
+                      </div>
+                      <div class="flow-bar">
+                        <div class="flow-buy" [style.width.%]="stock.buyOrderPct"></div>
+                        <div class="flow-sell" [style.width.%]="stock.sellOrderPct"></div>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="right mono">
+                    <div class="vol-cell">
+                      <span>{{ formatVolume(stock.todayVolume) }}</span>
+                      <span class="vol-ratio" [class.high]="stock.todayVolumeRatio >= 1.3">
+                        {{ stock.todayVolumeRatio.toFixed(2) }}x
+                      </span>
+                    </div>
+                  </td>
+                  <td>
+                    <span [class]="'cat-pill ' + categoryCssClass(stock.todayCategory)">
+                      {{ categoryLabels[stock.todayCategory] }}
+                    </span>
+                  </td>
+                  <td class="right mono score-col">
+                    {{ stock.compositeScore.toFixed(1) }}
+                  </td>
+                  @for (win of stock.sessionWindows; track win.sessionCount) {
+                    @if (win.sessionCount === 5 || win.sessionCount === 15 || win.sessionCount === 30) {
+                      <td>
+                        <span
+                          [class]="'mini-signal mono ' + win.signal.toLowerCase()"
+                          [title]="win.sessionCount + 'D Return: ' + win.returnPct.toFixed(2) + '% | SMA: ₹' + win.sma.toFixed(2)"
+                        >
+                          {{ win.returnPct >= 0 ? '+' : '' }}{{ win.returnPct.toFixed(1) }}%
+                        </span>
+                      </td>
+                    }
+                  }
+                  <td>
+                    <span [class]="'cat-pill ' + categoryCssClass(stock.category)">
+                      {{ categoryLabels[stock.category] }}
+                    </span>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+
+    <!-- Right: Chart, Today Order Flow & 5..30 Session Matrix -->
+    <aside class="panel detail-panel">
+      @if (detailLoading() && !selectedDetail()) {
+        <div class="empty-state">Fetching NSE candles, intraday order flow &amp; quotes...</div>
+      } @else if (selectedDetail(); as detail) {
+        <div class="detail-head">
+          <div>
+            <div class="detail-title">
+              <h2>{{ detail.recommendation.symbol }}</h2>
+              @if (detail.recommendation.isCustom) {
+                <span class="custom-badge">CUSTOM</span>
+              }
+              <span [class]="'cat-pill ' + categoryCssClass(detail.recommendation.category)">
+                {{ categoryLabels[detail.recommendation.category] }}
+              </span>
+            </div>
+            <div class="detail-sub">
+              {{ detail.recommendation.companyName }} · {{ detail.recommendation.sector }} ·
+              <span class="src-tag">{{ detail.recommendation.dataSource }}</span>
+            </div>
+          </div>
+
+          <div class="detail-price mono">
+            <div class="big-ltp">₹{{ detail.recommendation.lastPrice.toFixed(2) }}</div>
+            <div
+              class="big-chg"
+              [class.pos]="detail.recommendation.dayChangePct >= 0"
+              [class.neg]="detail.recommendation.dayChangePct < 0"
+            >
+              {{ detail.recommendation.dayChangePct >= 0 ? '+' : '' }}{{ detail.recommendation.dayChangePct.toFixed(2) }}%
+              · Score {{ detail.recommendation.compositeScore.toFixed(1) }}
+            </div>
+          </div>
+        </div>
+
+        <!-- Today's Intraday Buy/Sell Order % & Trade Volume Card -->
+        <div class="today-card">
+          <div class="today-head">
+            <div>
+              <strong>Today's Recommendation (Buy/Sell Order Flow &amp; Volume)</strong>
+              <span class="today-src">{{ detail.recommendation.orderFlowSource }}</span>
+            </div>
+            <span [class]="'cat-pill ' + categoryCssClass(detail.recommendation.todayCategory)">
+              Today: {{ categoryLabels[detail.recommendation.todayCategory] }} ({{ detail.recommendation.todayScore.toFixed(1) }})
+            </span>
+          </div>
+
+          <div class="today-flow-row">
+            <span class="pos mono">Buy Orders {{ detail.recommendation.buyOrderPct.toFixed(1) }}%</span>
+            <span class="mono vol-badge">
+              Trade Vol: {{ formatVolume(detail.recommendation.todayVolume) }}
+              ({{ detail.recommendation.todayVolumeRatio.toFixed(2) }}x 20D avg)
+            </span>
+            <span class="neg mono">Sell Orders {{ detail.recommendation.sellOrderPct.toFixed(1) }}%</span>
+          </div>
+
+          <div class="flow-bar large">
+            <div class="flow-buy" [style.width.%]="detail.recommendation.buyOrderPct"></div>
+            <div class="flow-sell" [style.width.%]="detail.recommendation.sellOrderPct"></div>
+          </div>
+        </div>
+
+        <div class="signals-list">
+          @for (sig of detail.recommendation.matchedSignals; track sig) {
+            <span class="signal-tag">{{ sig }}</span>
+          }
+        </div>
+
+        <app-stock-chart
+          [candles]="detail.candles"
+          [sessionWindows]="detail.recommendation.sessionWindows"
+        />
+
+        <div class="matrix-card">
+          <h3>5 / 10 / 15 / 20 / 25 / 30 Trading Sessions Matrix</h3>
+          <div class="matrix-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Window</th>
+                  <th class="right">SMA (₹)</th>
+                  <th class="right">vs SMA</th>
+                  <th class="right">Return</th>
+                  <th class="right">High / Low</th>
+                  <th class="right">Vol Ratio</th>
+                  <th>Signal</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (w of detail.recommendation.sessionWindows; track w.sessionCount) {
+                  <tr>
+                    <td class="mono">{{ w.sessionCount }}D</td>
+                    <td class="right mono">₹{{ w.sma.toFixed(2) }}</td>
+                    <td
+                      class="right mono"
+                      [class.pos]="w.priceVsSmaPct >= 0"
+                      [class.neg]="w.priceVsSmaPct < 0"
+                    >
+                      {{ w.priceVsSmaPct >= 0 ? '+' : '' }}{{ w.priceVsSmaPct.toFixed(2) }}%
+                    </td>
+                    <td
+                      class="right mono"
+                      [class.pos]="w.returnPct >= 0"
+                      [class.neg]="w.returnPct < 0"
+                    >
+                      {{ w.returnPct >= 0 ? '+' : '' }}{{ w.returnPct.toFixed(2) }}%
+                    </td>
+                    <td class="right mono">
+                      {{ w.periodHigh.toFixed(0) }} / {{ w.periodLow.toFixed(0) }}
+                    </td>
+                    <td class="right mono">{{ w.volumeRatio.toFixed(2) }}x</td>
+                    <td>
+                      <span [class]="'mini-signal ' + w.signal.toLowerCase()">
+                        {{ w.signal }}
+                      </span>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      } @else {
+        <div class="empty-state">
+          Select any share from the table or add a custom NSE ticker to view its chart, today's buy/sell order flow, and 5–30 session breakdown.
+        </div>
+      }
+    </aside>
+  </main>
+
+  <!-- Alert History Slide-over Drawer -->
+  @if (showHistoryDrawer()) {
+    <div class="drawer-backdrop" (click)="showHistoryDrawer.set(false)">
+      <div class="drawer" (click)="$event.stopPropagation()">
+        <div class="drawer-head">
+          <h3>Category Alert Feed</h3>
+          <div class="drawer-actions">
+            <button type="button" class="btn btn-ghost" (click)="alertHub.clearHistory()">
+              Clear
+            </button>
+            <button type="button" class="btn btn-ghost" (click)="showHistoryDrawer.set(false)">
+              Close
+            </button>
+          </div>
+        </div>
+        <div class="drawer-list">
+          @if (alertHub.alertHistory().length === 0) {
+            <div class="empty-state">No alerts triggered yet.</div>
+          } @else {
+            @for (alert of alertHub.alertHistory(); track alert.alertId) {
+              <div
+                class="history-item"
+                (click)="selectStock(alert.symbol); showHistoryDrawer.set(false)"
+              >
+                <div class="history-top">
+                  <strong>{{ alert.symbol }}</strong>
+                  <span [class]="'cat-pill ' + categoryCssClass(alert.category)">
+                    {{ categoryLabels[alert.category] }}
+                  </span>
+                  <span class="mono">₹{{ alert.lastPrice.toFixed(2) }}</span>
+                </div>
+                <div class="history-reason">{{ alert.reasonSummary }}</div>
+                <div class="history-time mono">
+                  {{ alert.triggeredAtUtc | date: 'short' }}
+                </div>
+              </div>
+            }
+          }
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- Real-time Popup Notification Stack -->
+  <app-alert-popups (inspectStock)="selectStock($event)" />
+</div>

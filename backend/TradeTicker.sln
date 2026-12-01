@@ -1,0 +1,64 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{21B518C4-819B-4662-88FA-E7F41CFB87B7}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Shared", "Shared", "{3E563115-BA87-4FDA-ACE9-CD9ECDC9CD48}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TradeTicker.Contracts", "src\Shared\TradeTicker.Contracts\TradeTicker.Contracts.csproj", "{3ABA4E18-7DAA-425F-BC7A-1000EE2A981A}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Services", "Services", "{8C4AD711-C5E1-40CE-BAB0-0769025ACF30}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MarketData.Api", "src\Services\MarketData.Api\MarketData.Api.csproj", "{DAA887FF-AD1D-4B1F-BCB1-3640DD614A44}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Recommendation.Api", "src\Services\Recommendation.Api\Recommendation.Api.csproj", "{74743E8E-25C4-425D-9BEB-BEF6CFA6670B}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Notification.Api", "src\Services\Notification.Api\Notification.Api.csproj", "{E9EBD49C-B5A0-4B36-AD97-3E3E0E2F355B}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Gateway", "Gateway", "{31A21922-5815-4933-A03B-BCCCCD40DAE8}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ApiGateway", "src\Gateway\ApiGateway\ApiGateway.csproj", "{2EA11B1E-219A-4953-9351-28332CD0BB2C}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{3ABA4E18-7DAA-425F-BC7A-1000EE2A981A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3ABA4E18-7DAA-425F-BC7A-1000EE2A981A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3ABA4E18-7DAA-425F-BC7A-1000EE2A981A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3ABA4E18-7DAA-425F-BC7A-1000EE2A981A}.Release|Any CPU.Build.0 = Release|Any CPU
+		{DAA887FF-AD1D-4B1F-BCB1-3640DD614A44}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{DAA887FF-AD1D-4B1F-BCB1-3640DD614A44}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{DAA887FF-AD1D-4B1F-BCB1-3640DD614A44}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{DAA887FF-AD1D-4B1F-BCB1-3640DD614A44}.Release|Any CPU.Build.0 = Release|Any CPU
+		{74743E8E-25C4-425D-9BEB-BEF6CFA6670B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{74743E8E-25C4-425D-9BEB-BEF6CFA6670B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{74743E8E-25C4-425D-9BEB-BEF6CFA6670B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{74743E8E-25C4-425D-9BEB-BEF6CFA6670B}.Release|Any CPU.Build.0 = Release|Any CPU
+		{E9EBD49C-B5A0-4B36-AD97-3E3E0E2F355B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E9EBD49C-B5A0-4B36-AD97-3E3E0E2F355B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E9EBD49C-B5A0-4B36-AD97-3E3E0E2F355B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E9EBD49C-B5A0-4B36-AD97-3E3E0E2F355B}.Release|Any CPU.Build.0 = Release|Any CPU
+		{2EA11B1E-219A-4953-9351-28332CD0BB2C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{2EA11B1E-219A-4953-9351-28332CD0BB2C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{2EA11B1E-219A-4953-9351-28332CD0BB2C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{2EA11B1E-219A-4953-9351-28332CD0BB2C}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{3E563115-BA87-4FDA-ACE9-CD9ECDC9CD48} = {21B518C4-819B-4662-88FA-E7F41CFB87B7}
+		{3ABA4E18-7DAA-425F-BC7A-1000EE2A981A} = {3E563115-BA87-4FDA-ACE9-CD9ECDC9CD48}
+		{8C4AD711-C5E1-40CE-BAB0-0769025ACF30} = {21B518C4-819B-4662-88FA-E7F41CFB87B7}
+		{DAA887FF-AD1D-4B1F-BCB1-3640DD614A44} = {8C4AD711-C5E1-40CE-BAB0-0769025ACF30}
+		{74743E8E-25C4-425D-9BEB-BEF6CFA6670B} = {8C4AD711-C5E1-40CE-BAB0-0769025ACF30}
+		{E9EBD49C-B5A0-4B36-AD97-3E3E0E2F355B} = {8C4AD711-C5E1-40CE-BAB0-0769025ACF30}
+		{31A21922-5815-4933-A03B-BCCCCD40DAE8} = {21B518C4-819B-4662-88FA-E7F41CFB87B7}
+		{2EA11B1E-219A-4953-9351-28332CD0BB2C} = {31A21922-5815-4933-A03B-BCCCCD40DAE8}
+	EndGlobalSection
+EndGlobal
