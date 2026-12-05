@@ -1,6 +1,16 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  OnDestroy,
+  OnInit,
+  computed,
+  inject,
+  signal
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { Subject, catchError, debounceTime, distinctUntilChanged, of, switchMap, tap } from 'rxjs';
 import { AlertPopupsComponent } from './components/alert-popups/alert-popups.component';
 import { StockChartComponent } from './components/stock-chart/stock-chart.component';
 import {
@@ -9,6 +19,7 @@ import {
   RecommendationScanSummary,
   StockDetailResponse,
   StockRecommendation,
+  SymbolSuggestion,
   WATCHABLE_CATEGORIES
 } from './models/market.models';
 import { AlertHubService } from './services/alert-hub.service';
@@ -23,6 +34,7 @@ import { TradeApiService } from './services/trade-api.service';
 })
 export class App implements OnInit, OnDestroy {
   private readonly tradeApi = inject(TradeApiService);
+  private readonly destroyRef = inject(DestroyRef);
   readonly alertHub = inject(AlertHubService);
 
   readonly categoryLabels = CATEGORY_LABELS;
@@ -43,11 +55,24 @@ export class App implements OnInit, OnDestroy {
   readonly selectedDetail = signal<StockDetailResponse | null>(null);
 
   readonly newSymbol = signal<string>('');
+  readonly newCompanyName = signal<string>('');
   readonly newSector = signal<string>('');
+
+  readonly customSuggestions = signal<SymbolSuggestion[]>([]);
+  readonly customSuggestionsLoading = signal<boolean>(false);
+  readonly customDropdownOpen = signal<boolean>(false);
+  readonly customActiveIndex = signal<number>(-1);
+
+  readonly screenerSuggestions = signal<SymbolSuggestion[]>([]);
+  readonly screenerSuggestionsLoading = signal<boolean>(false);
+  readonly screenerDropdownOpen = signal<boolean>(false);
+  readonly screenerActiveIndex = signal<number>(-1);
 
   readonly showHistoryDrawer = signal<boolean>(false);
   readonly autoRefreshEnabled = signal<boolean>(false);
 
+  private readonly customSearch$ = new Subject<string>();
+  private readonly screenerSearch$ = new Subject<string>();
   private autoRefreshTimer: ReturnType<typeof setInterval> | null = null;
 
   readonly availableSectors = computed(() => {
@@ -82,9 +107,129 @@ export class App implements OnInit, OnDestroy {
     });
   });
 
+  constructor() {
+    this.setupAutocomplete(
+      this.customSearch$,
+      this.customSuggestions,
+      this.customSuggestionsLoading,
+      this.customActiveIndex
+    );
+    this.setupAutocomplete(
+      this.screenerSearch$,
+      this.screenerSuggestions,
+      this.screenerSuggestionsLoading,
+      this.screenerActiveIndex
+    );
+  }
+
   ngOnInit(): void {
     this.alertHub.start();
     this.loadRecommendations();
+  }
+
+  onCustomInputChange(value: string): void {
+    this.newSymbol.set(value);
+    this.newCompanyName.set('');
+    const trimmed = value.trim();
+    if (!trimmed) {
+      this.customSuggestions.set([]);
+      this.customDropdownOpen.set(false);
+      return;
+    }
+
+    this.customDropdownOpen.set(true);
+    this.customSearch$.next(trimmed);
+  }
+
+  onCustomKeyDown(event: KeyboardEvent): void {
+    const items = this.customSuggestions();
+    if (!this.customDropdownOpen() || items.length === 0) return;
+
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      this.customActiveIndex.update((i) => (i + 1) % items.length);
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      this.customActiveIndex.update((i) => (i <= 0 ? items.length - 1 : i - 1));
+    } else if (event.key === 'Enter') {
+      const idx = this.customActiveIndex();
+      if (idx >= 0 && idx < items.length) {
+        event.preventDefault();
+        this.pickCustomSuggestion(items[idx]);
+      }
+    } else if (event.key === 'Escape') {
+      this.customDropdownOpen.set(false);
+    }
+  }
+
+  pickCustomSuggestion(item: SymbolSuggestion): void {
+    this.customDropdownOpen.set(false);
+    this.customActiveIndex.set(-1);
+
+    if (item.inWatchlist) {
+      this.newSymbol.set('');
+      this.newCompanyName.set('');
+      this.newSector.set('');
+      this.selectStock(item.symbol);
+      this.customStockFeedback.set(
+        `${item.symbol} (${item.companyName}) is already in your watchlist — opened its live chart.`
+      );
+      return;
+    }
+
+    this.newSymbol.set(item.symbol);
+    this.newCompanyName.set(item.companyName);
+    if (!this.newSector().trim()) {
+      this.newSector.set(item.sector);
+    }
+    this.addCustomStock();
+  }
+
+  onScreenerSearchChange(value: string): void {
+    this.searchQuery.set(value);
+    const trimmed = value.trim();
+    if (!trimmed) {
+      this.screenerSuggestions.set([]);
+      this.screenerDropdownOpen.set(false);
+      return;
+    }
+
+    this.screenerDropdownOpen.set(true);
+    this.screenerSearch$.next(trimmed);
+  }
+
+  onScreenerKeyDown(event: KeyboardEvent): void {
+    const items = this.screenerSuggestions();
+    if (!this.screenerDropdownOpen() || items.length === 0) return;
+
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      this.screenerActiveIndex.update((i) => (i + 1) % items.length);
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      this.screenerActiveIndex.update((i) => (i <= 0 ? items.length - 1 : i - 1));
+    } else if (event.key === 'Enter') {
+      const idx = this.screenerActiveIndex();
+      if (idx >= 0 && idx < items.length) {
+        event.preventDefault();
+        this.pickScreenerSuggestion(items[idx]);
+      }
+    } else if (event.key === 'Escape') {
+      this.screenerDropdownOpen.set(false);
+    }
+  }
+
+  pickScreenerSuggestion(item: SymbolSuggestion): void {
+    this.screenerDropdownOpen.set(false);
+    this.screenerActiveIndex.set(-1);
+    this.searchQuery.set(item.symbol);
+
+    if (item.inWatchlist) {
+      this.selectStock(item.symbol);
+      return;
+    }
+
+    this.addSuggestedStock(item);
   }
 
   loadRecommendations(): void {
@@ -139,18 +284,22 @@ export class App implements OnInit, OnDestroy {
     if (!symbol) return;
 
     this.addingStock.set(true);
+    this.customDropdownOpen.set(false);
     this.customStockFeedback.set(null);
     this.errorMessage.set(null);
 
     this.tradeApi
       .addCustomStock({
         symbol,
+        companyName: this.newCompanyName().trim() || null,
         sector: this.newSector().trim() || null
       })
       .subscribe({
         next: (added) => {
           this.newSymbol.set('');
+          this.newCompanyName.set('');
           this.newSector.set('');
+          this.customSuggestions.set([]);
           this.tradeApi.getStockDetail(added.symbol, true).subscribe({
             next: (detail) => {
               this.addingStock.set(false);
@@ -170,6 +319,41 @@ export class App implements OnInit, OnDestroy {
           this.addingStock.set(false);
           const msg = err?.error?.message ?? `Could not validate NSE symbol '${symbol}'.`;
           this.errorMessage.set(msg);
+        }
+      });
+  }
+
+  private addSuggestedStock(item: SymbolSuggestion): void {
+    this.addingStock.set(true);
+    this.customStockFeedback.set(null);
+    this.errorMessage.set(null);
+
+    this.tradeApi
+      .addCustomStock({
+        symbol: item.symbol,
+        companyName: item.companyName,
+        sector: item.sector
+      })
+      .subscribe({
+        next: (added) => {
+          this.tradeApi.getStockDetail(added.symbol, true).subscribe({
+            next: (detail) => {
+              this.addingStock.set(false);
+              this.selectedDetail.set(detail);
+              this.customStockFeedback.set(
+                `Added ${added.symbol} (${added.companyName}) from search suggestions and evaluated live.`
+              );
+              this.loadRecommendations();
+            },
+            error: () => {
+              this.addingStock.set(false);
+              this.loadRecommendations();
+            }
+          });
+        },
+        error: () => {
+          this.addingStock.set(false);
+          this.errorMessage.set(`Could not add NSE symbol '${item.symbol}'.`);
         }
       });
   }
@@ -260,6 +444,31 @@ export class App implements OnInit, OnDestroy {
 
   trackSymbol(_: number, item: StockRecommendation): string {
     return item.symbol;
+  }
+
+  private setupAutocomplete(
+    source$: Subject<string>,
+    resultsSig: ReturnType<typeof signal<SymbolSuggestion[]>>,
+    loadingSig: ReturnType<typeof signal<boolean>>,
+    activeIdxSig: ReturnType<typeof signal<number>>
+  ): void {
+    source$
+      .pipe(
+        debounceTime(220),
+        distinctUntilChanged(),
+        tap(() => {
+          loadingSig.set(true);
+          activeIdxSig.set(-1);
+        }),
+        switchMap((q) =>
+          this.tradeApi.searchSymbols(q).pipe(catchError(() => of([])))
+        ),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe((matches) => {
+        loadingSig.set(false);
+        resultsSig.set(matches);
+      });
   }
 
   ngOnDestroy(): void {

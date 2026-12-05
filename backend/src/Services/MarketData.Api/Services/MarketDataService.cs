@@ -129,4 +129,55 @@ public sealed class MarketDataService(
         var saved = universeStore.UpsertCustom(rawSymbol, companyName, sector);
         return (saved, null);
     }
+
+    public async Task<IReadOnlyList<SymbolSuggestionDto>> SearchSymbolsAsync(
+        string query,
+        CancellationToken cancellationToken)
+    {
+        var trimmed = query?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(trimmed))
+        {
+            return [];
+        }
+
+        var localMatches = universeStore.GetAll()
+            .Where(s =>
+                s.Symbol.Contains(trimmed, StringComparison.OrdinalIgnoreCase) ||
+                s.CompanyName.Contains(trimmed, StringComparison.OrdinalIgnoreCase))
+            .Take(8)
+            .Select(s => new SymbolSuggestionDto(
+                s.Symbol,
+                s.CompanyName,
+                s.Sector,
+                "NSE",
+                InWatchlist: true))
+            .ToList();
+
+        if (trimmed.Length < 2)
+        {
+            return localMatches;
+        }
+
+        var cacheKey = $"search:{trimmed.ToUpperInvariant()}";
+        if (!cache.TryGetValue(cacheKey, out IReadOnlyList<SymbolSuggestionDto>? remoteMatches) ||
+            remoteMatches is null)
+        {
+            remoteMatches = await yahooProvider.SearchNseSymbolsAsync(trimmed, 10, cancellationToken);
+            cache.Set(cacheKey, remoteMatches, TimeSpan.FromMinutes(5));
+        }
+
+        var merged = new List<SymbolSuggestionDto>(localMatches);
+        var seen = localMatches.Select(m => m.Symbol).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var item in remoteMatches)
+        {
+            if (seen.Add(item.Symbol))
+            {
+                var inList = universeStore.Find(item.Symbol) is not null;
+                merged.Add(item with { InWatchlist = inList });
+            }
+        }
+
+        return merged.Take(12).ToList();
+    }
 }

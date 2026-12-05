@@ -39,3 +39,10 @@ public sealed record AddCustomStockRequest(
     string Symbol,
     string? CompanyName = null,
     string? Sector = null);
+
+public sealed record SymbolSuggestionDto(
+    string Symbol,
+    string CompanyName,
+    string Sector,
+    string Exchange,
+    bool InWatchlist);

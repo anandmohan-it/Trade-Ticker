@@ -29,6 +29,20 @@ app.MapGet("/api/market/nifty100", () => Results.Ok(Nifty100Universe.Stocks));
 
 app.MapGet("/api/market/universe", (StockUniverseStore store) => Results.Ok(store.GetAll()));
 
+app.MapGet("/api/market/search", async (
+    string? q,
+    MarketDataService marketDataService,
+    CancellationToken ct) =>
+{
+    if (string.IsNullOrWhiteSpace(q))
+    {
+        return Results.Ok(Array.Empty<SymbolSuggestionDto>());
+    }
+
+    var matches = await marketDataService.SearchSymbolsAsync(q, ct);
+    return Results.Ok(matches);
+});
+
 app.MapPost("/api/market/universe/custom", async (
     AddCustomStockRequest request,
     MarketDataService marketDataService,

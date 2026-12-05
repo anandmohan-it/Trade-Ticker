@@ -78,17 +78,50 @@
   <section class="custom-bar">
     <div class="custom-bar-title">
       <strong>Add Additional NSE Stock (Outside Nifty 100)</strong>
-      <span>Enter any NSE ticker (e.g. DIXON, IRCTC, KPITTECH, MAZDOCK, SUZLON)</span>
+      <span>Search by company name or ticker (e.g. "Tata Elxsi", "Mazagon", "Dixon", "IRCTC")</span>
     </div>
     <form class="custom-form" (ngSubmit)="addCustomStock()">
-      <input
-        type="text"
-        class="search-input sym-input"
-        placeholder="NSE Symbol (e.g. IRCTC)"
-        [ngModel]="newSymbol()"
-        (ngModelChange)="newSymbol.set($event)"
-        name="newSymbol"
-      />
+      <div class="autocomplete-wrap custom-ac">
+        <input
+          type="text"
+          class="search-input sym-input"
+          placeholder="Search NSE company or symbol..."
+          autocomplete="off"
+          [ngModel]="newSymbol()"
+          (ngModelChange)="onCustomInputChange($event)"
+          (focus)="newSymbol().trim() && customDropdownOpen.set(true)"
+          (blur)="customDropdownOpen.set(false)"
+          (keydown)="onCustomKeyDown($event)"
+          name="newSymbol"
+        />
+        @if (customDropdownOpen() && (customSuggestionsLoading() || customSuggestions().length > 0)) {
+          <div class="suggestions-menu">
+            @if (customSuggestionsLoading()) {
+              <div class="suggestion-status">Searching NSE symbols...</div>
+            } @else {
+              @for (item of customSuggestions(); track item.symbol; let idx = $index) {
+                <button
+                  type="button"
+                  class="suggestion-item"
+                  [class.highlighted]="customActiveIndex() === idx"
+                  (mousedown)="$event.preventDefault(); pickCustomSuggestion(item)"
+                >
+                  <div class="sug-main">
+                    <span class="sug-sym mono">{{ item.symbol }}</span>
+                    <span class="sug-name">{{ item.companyName }}</span>
+                  </div>
+                  <div class="sug-meta">
+                    <span class="sug-sec">{{ item.sector }}</span>
+                    <span class="sug-badge" [class.in-list]="item.inWatchlist">
+                      {{ item.inWatchlist ? 'In Watchlist' : '+ Add NSE' }}
+                    </span>
+                  </div>
+                </button>
+              }
+            }
+          </div>
+        }
+      </div>
       <input
         type="text"
         class="search-input sector-input"
@@ -188,13 +221,46 @@
     <!-- Left: Nifty 100+ Screener Table -->
     <section class="panel table-panel">
       <div class="filter-bar">
-        <input
-          type="search"
-          class="search-input"
-          placeholder="Search NSE symbol or company (Nifty 100 + Custom)..."
-          [ngModel]="searchQuery()"
-          (ngModelChange)="searchQuery.set($event)"
-        />
+        <div class="autocomplete-wrap screener-ac">
+          <input
+            type="search"
+            class="search-input"
+            placeholder="Search symbol or company (e.g. Reliance, Tata Elxsi, Dixon)..."
+            autocomplete="off"
+            [ngModel]="searchQuery()"
+            (ngModelChange)="onScreenerSearchChange($event)"
+            (focus)="searchQuery().trim() && screenerDropdownOpen.set(true)"
+            (blur)="screenerDropdownOpen.set(false)"
+            (keydown)="onScreenerKeyDown($event)"
+          />
+          @if (screenerDropdownOpen() && (screenerSuggestionsLoading() || screenerSuggestions().length > 0)) {
+            <div class="suggestions-menu">
+              @if (screenerSuggestionsLoading()) {
+                <div class="suggestion-status">Finding matching NSE symbols...</div>
+              } @else {
+                @for (item of screenerSuggestions(); track item.symbol; let idx = $index) {
+                  <button
+                    type="button"
+                    class="suggestion-item"
+                    [class.highlighted]="screenerActiveIndex() === idx"
+                    (mousedown)="$event.preventDefault(); pickScreenerSuggestion(item)"
+                  >
+                    <div class="sug-main">
+                      <span class="sug-sym mono">{{ item.symbol }}</span>
+                      <span class="sug-name">{{ item.companyName }}</span>
+                    </div>
+                    <div class="sug-meta">
+                      <span class="sug-sec">{{ item.sector }}</span>
+                      <span class="sug-badge" [class.in-list]="item.inWatchlist">
+                        {{ item.inWatchlist ? 'View Chart' : '+ Add & View' }}
+                      </span>
+                    </div>
+                  </button>
+                }
+              }
+            </div>
+          }
+        </div>
         <select
           class="sector-select"
           [ngModel]="selectedSector()"

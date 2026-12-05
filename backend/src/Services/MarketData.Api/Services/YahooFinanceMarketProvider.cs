@@ -58,6 +58,87 @@ public sealed class YahooFinanceMarketProvider(
         }
     }
 
+    public async Task<IReadOnlyList<SymbolSuggestionDto>> SearchNseSymbolsAsync(
+        string query,
+        int limit,
+        CancellationToken cancellationToken)
+    {
+        var trimmed = query.Trim();
+        if (trimmed.Length < 2)
+        {
+            return [];
+        }
+
+        var url = $"https://query1.finance.yahoo.com/v1/finance/search?q={Uri.EscapeDataString(trimmed)}&quotesCount=20&newsCount=0&enableFuzzyQuery=true";
+
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            request.Headers.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)");
+
+            using var response = await httpClient.SendAsync(request, cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                return [];
+            }
+
+            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+            using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
+
+            if (!doc.RootElement.TryGetProperty("quotes", out var quotes) ||
+                quotes.ValueKind != JsonValueKind.Array)
+            {
+                return [];
+            }
+
+            var results = new List<SymbolSuggestionDto>();
+            foreach (var q in quotes.EnumerateArray())
+            {
+                var rawSym = TryGetString(q, "symbol");
+                if (string.IsNullOrWhiteSpace(rawSym) ||
+                    !rawSym.EndsWith(".NS", StringComparison.OrdinalIgnoreCase) ||
+                    rawSym.StartsWith('^'))
+                {
+                    continue;
+                }
+
+                var quoteType = TryGetString(q, "quoteType");
+                if (!string.IsNullOrWhiteSpace(quoteType) &&
+                    !quoteType.Equals("EQUITY", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                var symbol = rawSym[..^3].ToUpperInvariant();
+                var companyName = TryGetString(q, "longname")
+                                  ?? TryGetString(q, "shortname")
+                                  ?? symbol;
+                var sector = TryGetString(q, "sectorDisp")
+                             ?? TryGetString(q, "sector")
+                             ?? "NSE Equity";
+
+                results.Add(new SymbolSuggestionDto(
+                    symbol,
+                    companyName,
+                    sector,
+                    "NSE",
+                    InWatchlist: false));
+
+                if (results.Count >= limit)
+                {
+                    break;
+                }
+            }
+
+            return results;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogDebug(ex, "NSE symbol search failed for query '{Query}'", trimmed);
+            return [];
+        }
+    }
+
     public async Task<StockMarketSeriesDto?> GetNseSeriesAsync(
         NiftyStockDefinition stock,
         int sessions,

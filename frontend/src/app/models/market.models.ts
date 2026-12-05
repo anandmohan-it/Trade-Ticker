@@ -20,6 +20,14 @@ export interface AddCustomStockRequest {
   sector?: string | null;
 }
 
+export interface SymbolSuggestion {
+  symbol: string;
+  companyName: string;
+  sector: string;
+  exchange: string;
+  inWatchlist: boolean;
+}
+
 export interface SessionWindowMetric {
   sessionCount: number;
   sma: number;

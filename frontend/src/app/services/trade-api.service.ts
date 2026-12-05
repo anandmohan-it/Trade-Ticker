@@ -7,12 +7,19 @@ import {
   RecommendationCategory,
   RecommendationScanSummary,
   StockAlert,
-  StockDetailResponse
+  StockDetailResponse,
+  SymbolSuggestion
 } from '../models/market.models';
 
 @Injectable({ providedIn: 'root' })
 export class TradeApiService {
   private readonly http = inject(HttpClient);
+
+  searchSymbols(query: string): Observable<SymbolSuggestion[]> {
+    return this.http.get<SymbolSuggestion[]>('/api/market/search', {
+      params: new HttpParams().set('q', query.trim())
+    });
+  }
 
   getRecommendations(filters?: {
     category?: RecommendationCategory | null;
