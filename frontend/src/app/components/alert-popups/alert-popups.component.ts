@@ -74,13 +74,13 @@ import { AlertHubService } from '../../services/alert-hub.service';
     }
     .popup-toast {
       pointer-events: auto;
-      background: rgba(17, 24, 39, 0.96);
+      background: var(--bg-toast);
       backdrop-filter: blur(12px);
       border: 1px solid var(--border-strong);
       border-left: 4px solid var(--accent-blue);
       border-radius: 12px;
       padding: 12px 14px;
-      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+      box-shadow: var(--shadow-popup);
       animation: slideIn 0.25s ease-out;
 
       &.bull { border-left-color: var(--bull); }

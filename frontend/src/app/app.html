@@ -12,6 +12,21 @@
     </div>
 
     <div class="header-actions">
+      <div class="theme-switcher" role="group" aria-label="UI Theme">
+        @for (theme of themeService.themes; track theme.id) {
+          <button
+            type="button"
+            class="theme-btn"
+            [class.active]="themeService.themeId() === theme.id"
+            [title]="theme.label"
+            (click)="themeService.setTheme(theme.id)"
+          >
+            <span class="theme-swatch" [style.background]="theme.swatch"></span>
+            <span class="theme-name">{{ theme.label }}</span>
+          </button>
+        }
+      </div>
+
       <div [class]="'hub-pill ' + alertHub.connectionState().toLowerCase()">
         <span class="pulse-dot"></span>
         Alerts: {{ alertHub.connectionState() }}

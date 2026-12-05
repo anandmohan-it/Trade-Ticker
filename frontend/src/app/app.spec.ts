@@ -43,4 +43,20 @@ describe('App', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('h1')?.textContent).toContain('Nifty 100+ Pulse');
   });
+
+  it('should switch between dark, light, emerald, and amber UI themes', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    fixture.detectChanges();
+
+    app.themeService.setTheme('light');
+    fixture.detectChanges();
+    expect(app.themeService.activeTheme().mode).toBe('light');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+
+    app.themeService.setTheme('emerald');
+    fixture.detectChanges();
+    expect(app.themeService.activeTheme().id).toBe('emerald');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('emerald');
+  });
 });

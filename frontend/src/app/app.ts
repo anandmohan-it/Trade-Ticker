@@ -23,6 +23,7 @@ import {
   WATCHABLE_CATEGORIES
 } from './models/market.models';
 import { AlertHubService } from './services/alert-hub.service';
+import { ThemeService } from './services/theme.service';
 import { TradeApiService } from './services/trade-api.service';
 
 @Component({
@@ -36,6 +37,7 @@ export class App implements OnInit, OnDestroy {
   private readonly tradeApi = inject(TradeApiService);
   private readonly destroyRef = inject(DestroyRef);
   readonly alertHub = inject(AlertHubService);
+  readonly themeService = inject(ThemeService);
 
   readonly categoryLabels = CATEGORY_LABELS;
   readonly watchableCategories = WATCHABLE_CATEGORIES;

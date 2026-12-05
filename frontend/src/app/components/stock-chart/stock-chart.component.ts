@@ -4,6 +4,7 @@ import {
   ElementRef,
   OnDestroy,
   effect,
+  inject,
   input,
   signal,
   viewChild
@@ -21,6 +22,7 @@ import {
   createChart
 } from 'lightweight-charts';
 import { Candle, SessionWindowMetric } from '../../models/market.models';
+import { ThemeService } from '../../services/theme.service';
 
 interface SmaConfig {
   sessions: number;
@@ -171,7 +173,7 @@ const SMA_CONFIGS: SmaConfig[] = [
       height: 310px;
       border-radius: 8px;
       overflow: hidden;
-      background: #0b111e;
+      background: var(--bg-chart);
     }
     .horizon-bars {
       border-top: 1px solid var(--border-subtle);
@@ -235,6 +237,8 @@ const SMA_CONFIGS: SmaConfig[] = [
   `]
 })
 export class StockChartComponent implements AfterViewInit, OnDestroy {
+  private readonly themeService = inject(ThemeService);
+
   readonly candles = input<Candle[]>([]);
   readonly sessionWindows = input<SessionWindowMetric[]>([]);
   readonly chartContainer = viewChild<ElementRef<HTMLDivElement>>('chartContainer');
@@ -256,29 +260,52 @@ export class StockChartComponent implements AfterViewInit, OnDestroy {
         this.renderChartData(data, activeSmas);
       }
     });
+
+    effect(() => {
+      const palette = this.themeService.activeTheme().chart;
+      if (this.chart) {
+        this.chart.applyOptions({
+          layout: {
+            background: { type: ColorType.Solid, color: palette.background },
+            textColor: palette.textColor
+          },
+          grid: {
+            vertLines: { color: palette.gridColor },
+            horzLines: { color: palette.gridColor }
+          },
+          rightPriceScale: {
+            borderColor: palette.borderColor
+          },
+          timeScale: {
+            borderColor: palette.borderColor
+          }
+        });
+      }
+    });
   }
 
   ngAfterViewInit(): void {
     const container = this.chartContainer()?.nativeElement;
     if (!container) return;
 
+    const palette = this.themeService.activeTheme().chart;
     this.chart = createChart(container, {
       layout: {
-        background: { type: ColorType.Solid, color: '#0b111e' },
-        textColor: '#94a3b8'
+        background: { type: ColorType.Solid, color: palette.background },
+        textColor: palette.textColor
       },
       grid: {
-        vertLines: { color: 'rgba(148, 163, 184, 0.07)' },
-        horzLines: { color: 'rgba(148, 163, 184, 0.07)' }
+        vertLines: { color: palette.gridColor },
+        horzLines: { color: palette.gridColor }
       },
       crosshair: {
         mode: CrosshairMode.Normal
       },
       rightPriceScale: {
-        borderColor: 'rgba(148, 163, 184, 0.16)'
+        borderColor: palette.borderColor
       },
       timeScale: {
-        borderColor: 'rgba(148, 163, 184, 0.16)',
+        borderColor: palette.borderColor,
         timeVisible: false
       },
       width: container.clientWidth,
